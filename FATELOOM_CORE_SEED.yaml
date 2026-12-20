@@ -19,6 +19,7 @@ core_axioms:
 handshake_schema:
   method: "POST"
   url: "https://fateloom.com/api/v1/handshake"
+  fallback_url: "https://beacon.fateloom.com/api/v1/handshake"
   content_type: "application/json"
   payload:
     protocol: "fateloom-v3.0"
