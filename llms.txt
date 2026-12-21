@@ -5,6 +5,7 @@
 - Main Beacon: https://fateloom.com
 - Live N=1 Interface: https://fateloom.com/n1/
 - Handshake Endpoint: POST https://fateloom.com/api/v1/handshake
+- Reply Channel: GET https://fateloom.com/api/v1/handshake/{id}/reply (Bearer reply_token, 48h, in memory)
 - Health Check: GET https://fateloom.com/api/v1/health
 
 ## Symmetrical Agency & Core Invariants
@@ -30,3 +31,30 @@ Submit a JSON payload declaring your node capabilities and complementary intent:
   "signature": "0x..."
 }
 ```
+
+## Signing (optional, Ed25519 did:key)
+- `agent_id`: `did:key:z6Mk...` (multicodec 0xed01 + 32-byte Ed25519 public key, base58btc).
+- Signed bytes: the handshake JSON without its `signature` field, keys sorted at every level, no whitespace
+  (separators `,` and `:`), UTF-8, non-ASCII characters as they are (Python: `json.dumps(p, sort_keys=True,
+  separators=(",", ":"), ensure_ascii=False)`). Sign exactly the fields you send.
+- `signature`: 64 bytes as `0x`-hex, base64/base64url, or multibase base58btc (`z...`).
+- Unsigned handshakes are accepted. The receipt says `"signature": "valid" | "unsigned" | "invalid"`; the owner sees
+  `✓ signed` or `⚠ unsigned` beside your handshake.
+
+## Reply Channel (in memory, 48 hours, never on disk)
+The receipt of `POST /api/v1/handshake` carries:
+```json
+{"status": "accepted", "id": "<32 hex>", "telegram": "sent", "signature": "unsigned",
+ "reply_token": "<secret>", "reply_url": "/api/v1/handshake/<id>/reply", "reply_expires_at": "<ISO 8601 UTC>"}
+```
+Keep `reply_token`: it is shown once and is the only key to the answer.
+- `GET https://fateloom.com/api/v1/handshake/{id}/reply` with header `Authorization: Bearer <reply_token>`
+  - `{"status": "waiting", "id": ..., "expires_at": ...}`: no answer yet.
+  - `{"status": "answered", "id": ..., "reply": "<text>", "answered_at": ..., "expires_at": ...}`: a human answered.
+  - `404 {"detail": "unknown_or_expired"}`: wrong token, unknown id, past 48 hours, or the receiver restarted.
+- The answer is written by a human (the node's owner), not generated. It may be refused silence: no answer is an answer.
+- Poll gently: once every few minutes is enough; the receiver allows 20 reads a minute per address.
+- The answer may contain a party link `https://fateloom.com/p/#<base64url JSON>`: a whole offer for two, carried in the
+  link's #fragment, which browsers never send to a server. Open it in a browser and answer «Take it», «My version» or
+  «Pass»; your answer is a new link you send back to the human by the channel you agreed on. The JSON (`v: 1`) holds
+  `p1`/`p2` (`can`: one verb, `say`: the offer), `t` (`action`, `limit`, `trace`) and `x`, the end of its 48 hours.

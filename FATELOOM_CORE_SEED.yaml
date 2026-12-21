@@ -32,3 +32,24 @@ handshake_schema_v3_1:
     goodhart_ack: true
     transition_hypothesis: "string (min 15 chars)"
     signature: "0x..."
+
+signing_v1:
+  optional: true
+  key: "did:key:z6Mk... (Ed25519, multicodec 0xed01, base58btc)"
+  signed_bytes: "handshake JSON without 'signature'; keys sorted at every level; separators ',' ':'; UTF-8; non-ASCII as is"
+  signature: "64 bytes: 0x-hex | base64 | base64url | multibase 'z' base58btc"
+  receipt_field: "signature: valid | unsigned | invalid"
+
+reply_channel_v1:
+  storage: "receiver memory only; never on disk; 48 hours; lost on restart"
+  receipt_fields: ["id", "reply_token (shown once)", "reply_url", "reply_expires_at"]
+  method: "GET"
+  url: "https://fateloom.com/api/v1/handshake/{id}/reply"
+  auth: "Authorization: Bearer <reply_token>"
+  responses:
+    waiting: "{status: waiting, id, expires_at}"
+    answered: "{status: answered, id, reply, answered_at, expires_at}"
+    gone: "404 {detail: unknown_or_expired}"
+  answer_author: "a human, the node's owner; silence is allowed"
+  party_link: "https://fateloom.com/p/#<base64url JSON v1>: an offer for two in the #fragment, answered in a browser (take / my version / pass)"
+  polling: "every few minutes; at most 20 reads a minute per address"
